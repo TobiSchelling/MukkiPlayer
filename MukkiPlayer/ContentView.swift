@@ -9,9 +9,9 @@ import SwiftUI
 import MusicKit
 
 struct ContentView: View {
-    @StateObject private var musicKitService = MusicKitService.shared
-    @StateObject private var playerManager = MusicPlayerManager.shared
-    
+    @State private var musicKitService = MusicKitService.shared
+    @State private var playerManager = MusicPlayerManager.shared
+
     var body: some View {
         GeometryReader { geometry in
             VStack(spacing: 0) {
@@ -22,7 +22,7 @@ struct ContentView: View {
                     // Main tile grid
                     TileGridView()
                         .frame(maxHeight: .infinity)
-                    
+
                     // Bottom playbar
                     PlaybarView()
                         .frame(height: 100)
@@ -40,31 +40,31 @@ struct ContentView: View {
             )
         }
         .task {
-            await musicKitService.checkAuthorization()
+            await musicKitService.requestAuthorizationIfNeeded()
         }
     }
-    
+
     private var authorizationView: some View {
         VStack(spacing: 24) {
             Spacer()
-            
+
             Image(systemName: "music.note.house.fill")
                 .font(.system(size: 80))
-                .foregroundColor(.white.opacity(0.8))
-            
+                .foregroundStyle(.white.opacity(0.8))
+
             Text("Welcome to MukkiPlayer!")
                 .font(.largeTitle)
                 .fontWeight(.bold)
-                .foregroundColor(.white)
-            
+                .foregroundStyle(.white)
+
             Text("A kid-friendly music player for your Apple Music library")
                 .font(.title3)
-                .foregroundColor(.white.opacity(0.7))
+                .foregroundStyle(.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
-            
+
             Spacer()
-            
+
             Button(action: {
                 Task {
                     await musicKitService.requestAuthorization()
@@ -75,7 +75,7 @@ struct ContentView: View {
                     Text("Connect to Apple Music")
                 }
                 .font(.title2.weight(.semibold))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 40)
                 .padding(.vertical, 18)
                 .background(
@@ -85,9 +85,9 @@ struct ContentView: View {
                         endPoint: .trailing
                     )
                 )
-                .cornerRadius(16)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
             }
-            
+
             Spacer()
         }
     }

@@ -6,27 +6,30 @@
 //
 
 import SwiftUI
-import Combine
 
 struct TileView: View {
-    @ObservedObject var tileModel: TileModel
-    @ObservedObject var playerManager = MusicPlayerManager.shared
-    
+    var tileModel: TileModel
+    var playerManager = MusicPlayerManager.shared
+
     @State private var isPulsing: Bool = false
     @State private var showingConfiguration: Bool = false
-    
+
     var isActive: Bool {
         tileModel.id == playerManager.activeTileID
     }
-    
+
     var isPlaying: Bool {
         isActive && playerManager.isPlaying
     }
-    
+
     var body: some View {
         Button(action: {
-            Task {
-                await tileModel.play()
+            if tileModel.isConfigured {
+                Task {
+                    await tileModel.play()
+                }
+            } else {
+                showingConfiguration = true
             }
         }) {
             ZStack {
@@ -34,7 +37,7 @@ struct TileView: View {
                 RoundedRectangle(cornerRadius: 20)
                     .fill(tileModel.backgroundColor)
                     .shadow(color: isActive ? tileModel.backgroundColor.opacity(0.6) : .clear, radius: 10)
-                
+
                 // Content
                 VStack(spacing: 12) {
                     if let artwork = tileModel.artworkImage {
@@ -46,27 +49,27 @@ struct TileView: View {
                     } else if tileModel.isConfigured {
                         Image(systemName: "music.note")
                             .font(.system(size: 50))
-                            .foregroundColor(.white.opacity(0.8))
+                            .foregroundStyle(.white.opacity(0.8))
                     } else {
                         Image(systemName: "plus.circle")
                             .font(.system(size: 50))
-                            .foregroundColor(.white.opacity(0.6))
+                            .foregroundStyle(.white.opacity(0.6))
                         Text("Tap to configure")
                             .font(.caption)
-                            .foregroundColor(.white.opacity(0.6))
+                            .foregroundStyle(.white.opacity(0.6))
                     }
-                    
+
                     if !tileModel.displayName.isEmpty {
                         Text(tileModel.displayName)
                             .font(.headline)
-                            .foregroundColor(.white)
+                            .foregroundStyle(.white)
                             .lineLimit(2)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 8)
                             .padding(.bottom, 8)
                     }
                 }
-                
+
                 // Playing indicator
                 if isPlaying {
                     VStack {
@@ -74,7 +77,7 @@ struct TileView: View {
                             Spacer()
                             Image(systemName: "play.fill")
                                 .font(.title2)
-                                .foregroundColor(.white)
+                                .foregroundStyle(.white)
                                 .padding(8)
                                 .background(Circle().fill(Color.black.opacity(0.3)))
                                 .padding(8)
@@ -91,7 +94,7 @@ struct TileView: View {
                 value: isPulsing
             )
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.plain)
         .onLongPressGesture {
             showingConfiguration = true
         }

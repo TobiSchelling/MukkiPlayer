@@ -9,18 +9,18 @@ import SwiftUI
 import MusicKit
 
 struct ConfigurationView: View {
-    @ObservedObject var tileModel: TileModel
-    @ObservedObject var musicKitService = MusicKitService.shared
+    var tileModel: TileModel
+    var musicKitService = MusicKitService.shared
     @Environment(\.dismiss) private var dismiss
-    
+
     @State private var searchText: String = ""
     @State private var searchResults: ([Album], [Playlist]) = ([], [])
     @State private var isSearching: Bool = false
     @State private var selectedTab: Int = 0
     @State private var errorMessage: String?
-    
+
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(spacing: 0) {
                 // Authorization check
                 if !musicKitService.isAuthorized {
@@ -28,16 +28,24 @@ struct ConfigurationView: View {
                 } else {
                     // Search bar
                     searchBar
-                    
+
                     // Segmented control for Albums/Playlists
                     Picker("Type", selection: $selectedTab) {
                         Text("Albums").tag(0)
                         Text("Playlists").tag(1)
                     }
-                    .pickerStyle(SegmentedPickerStyle())
+                    .pickerStyle(.segmented)
                     .padding(.horizontal)
                     .padding(.vertical, 8)
-                    
+
+                    // Error message
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .padding(.horizontal)
+                    }
+
                     // Results list
                     if isSearching {
                         ProgressView("Searching...")
@@ -52,44 +60,43 @@ struct ConfigurationView: View {
             .navigationTitle("Configure Tile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         dismiss()
                     }
                 }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
+
+                ToolbarItem(placement: .destructiveAction) {
                     if tileModel.isConfigured {
                         Button("Clear") {
                             tileModel.clearConfiguration()
                             dismiss()
                         }
-                        .foregroundColor(.red)
+                        .foregroundStyle(.red)
                     }
                 }
             }
             .task {
-                await musicKitService.checkAuthorization()
+                await musicKitService.requestAuthorizationIfNeeded()
             }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
     }
-    
+
     private var authorizationView: some View {
         VStack(spacing: 20) {
             Image(systemName: "music.note.house")
                 .font(.system(size: 60))
-                .foregroundColor(.secondary)
-            
+                .foregroundStyle(.secondary)
+
             Text("Apple Music Access Required")
                 .font(.title2)
                 .fontWeight(.semibold)
-            
+
             Text("MukkiPlayer needs access to Apple Music to browse and play your music.")
                 .multilineTextAlignment(.center)
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
                 .padding(.horizontal)
-            
+
             Button(action: {
                 Task {
                     await musicKitService.requestAuthorization()
@@ -97,51 +104,52 @@ struct ConfigurationView: View {
             }) {
                 Text("Grant Access")
                     .fontWeight(.semibold)
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 40)
                     .padding(.vertical, 14)
                     .background(Color.blue)
-                    .cornerRadius(12)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
         }
         .frame(maxHeight: .infinity)
     }
-    
+
     private var searchBar: some View {
         HStack {
             Image(systemName: "magnifyingglass")
-                .foregroundColor(.secondary)
-            
+                .foregroundStyle(.secondary)
+
             TextField("Search albums or playlists...", text: $searchText)
-                .textFieldStyle(PlainTextFieldStyle())
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
                 .onSubmit {
                     performSearch()
                 }
-            
+
             if !searchText.isEmpty {
                 Button(action: {
                     searchText = ""
                     searchResults = ([], [])
+                    errorMessage = nil
                 }) {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
         .padding(12)
         .background(Color(.systemGray6))
-        .cornerRadius(10)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal)
         .padding(.top, 8)
     }
-    
+
     private var albumsList: some View {
         List {
             if searchResults.0.isEmpty && !searchText.isEmpty && !isSearching {
                 Text("No albums found")
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             } else {
                 ForEach(searchResults.0, id: \.id) { album in
                     AlbumRow(album: album) {
@@ -150,14 +158,14 @@ struct ConfigurationView: View {
                 }
             }
         }
-        .listStyle(PlainListStyle())
+        .listStyle(.plain)
     }
-    
+
     private var playlistsList: some View {
         List {
             if searchResults.1.isEmpty && !searchText.isEmpty && !isSearching {
                 Text("No playlists found")
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             } else {
                 ForEach(searchResults.1, id: \.id) { playlist in
                     PlaylistRow(playlist: playlist) {
@@ -166,31 +174,31 @@ struct ConfigurationView: View {
                 }
             }
         }
-        .listStyle(PlainListStyle())
+        .listStyle(.plain)
     }
-    
+
     private func performSearch() {
         guard !searchText.isEmpty else { return }
-        
+
         isSearching = true
+        errorMessage = nil
         Task {
             do {
                 searchResults = try await musicKitService.searchAll(query: searchText)
             } catch {
-                print("Search error: \(error)")
                 errorMessage = error.localizedDescription
             }
             isSearching = false
         }
     }
-    
+
     private func selectAlbum(_ album: Album) {
         Task {
             await tileModel.configure(with: album)
             dismiss()
         }
     }
-    
+
     private func selectPlaylist(_ playlist: Playlist) {
         Task {
             await tileModel.configure(with: playlist)
@@ -202,90 +210,90 @@ struct ConfigurationView: View {
 struct AlbumRow: View {
     let album: Album
     let onSelect: () -> Void
-    
+
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 12) {
                 // Artwork
                 if let artwork = album.artwork {
                     ArtworkImage(artwork, width: 60)
-                        .cornerRadius(8)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(Color.gray.opacity(0.3))
                         .frame(width: 60, height: 60)
                         .overlay(
                             Image(systemName: "music.note")
-                                .foregroundColor(.gray)
+                                .foregroundStyle(.gray)
                         )
                 }
-                
+
                 VStack(alignment: .leading, spacing: 4) {
                     Text(album.title)
                         .font(.headline)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
-                    
+
                     Text(album.artistName)
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                
+
                 Spacer()
-                
+
                 Image(systemName: "chevron.right")
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.plain)
     }
 }
 
 struct PlaylistRow: View {
     let playlist: Playlist
     let onSelect: () -> Void
-    
+
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: 12) {
                 // Artwork
                 if let artwork = playlist.artwork {
                     ArtworkImage(artwork, width: 60)
-                        .cornerRadius(8)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(Color.gray.opacity(0.3))
                         .frame(width: 60, height: 60)
                         .overlay(
                             Image(systemName: "music.note.list")
-                                .foregroundColor(.gray)
+                                .foregroundStyle(.gray)
                         )
                 }
-                
+
                 VStack(alignment: .leading, spacing: 4) {
                     Text(playlist.name)
                         .font(.headline)
-                        .foregroundColor(.primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
-                    
+
                     if let curatorName = playlist.curatorName {
                         Text(curatorName)
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
-                
+
                 Spacer()
-                
+
                 Image(systemName: "chevron.right")
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(.plain)
     }
 }
 
